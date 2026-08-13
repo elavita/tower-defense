@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏰 塔防 TD</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #1a1a2e; color: #eee; font-family: 'Segoe UI', Arial, sans-serif;
+  display: flex; justify-content: center; align-items: center; min-height: 100vh;
+  user-select: none;
+}
+.game-wrapper {
+  display: flex; gap: 20px; padding: 20px; background: #16213e; border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+}
+/* ====== Canvas ====== */
+canvas {
+  border-radius: 8px; cursor: pointer; display: block;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+}
+/* ====== Right Panel ====== */
+.panel {
+  width: 280px; display: flex; flex-direction: column; gap: 12px;
+}
+.top-bar {
+  display: flex; justify-content: space-between; gap: 8px;
+  background: #0f3460; padding: 12px 16px; border-radius: 10px; font-size: 14px;
+}
+.top-bar .stat { text-align: center; }
+.top-bar .stat .label { font-size: 11px; color: #8af; }
+.top-bar .stat .value { font-size: 18px; font-weight: bold; }
+.top-bar .stat .value.gold { color: #ffd700; }
+.top-bar .stat .value.lives { color: #ff6b6b; }
+.top-bar .stat .value.wave { color: #69db7c; }
+.top-bar .stat .value.score { color: #74c0fc; }
+
+/* ====== Tower Buttons ====== */
+.tower-buttons {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+}
+.tower-btn {
+  background: #1a1a2e; border: 2px solid #333; border-radius: 10px;
+  padding: 10px; cursor: pointer; transition: all 0.2s; color: #eee; text-align: center;
+}
+.tower-btn:hover { border-color: #74c0fc; background: #1e2a4a; }
+.tower-btn.selected { border-color: #ffd700; background: #2a2a1e; }
+.tower-btn .icon { font-size: 24px; }
+.tower-btn .name { font-size: 12px; font-weight: bold; }
+.tower-btn .cost { font-size: 11px; color: #ffd700; }
+.tower-btn .desc { font-size: 10px; color: #999; margin-top: 2px; }
+.tower-btn.disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ====== Info Panel ====== */
+.info-panel {
+  background: #0f3460; border-radius: 10px; padding: 14px; min-height: 140px;
+  font-size: 13px; line-height: 1.6;
+}
+.info-panel .title { font-weight: bold; font-size: 15px; margin-bottom: 4px; }
+.info-panel .actions { display: flex; gap: 8px; margin-top: 10px; }
+.info-panel .actions button {
+  flex: 1; padding: 8px; border: none; border-radius: 8px; cursor: pointer;
+  font-weight: bold; font-size: 13px; transition: 0.2s;
+}
+.btn-upgrade { background: #2f9e44; color: #fff; }
+.btn-upgrade:hover { background: #40c057; }
+.btn-sell { background: #e03131; color: #fff; }
+.btn-sell:hover { background: #ff6b6b; }
+.btn-upgrade:disabled, .btn-sell:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ====== Bottom Controls ====== */
+.controls {
+  display: flex; gap: 8px; margin-top: auto;
+}
+.controls button {
+  flex: 1; padding: 10px; border: none; border-radius: 10px; cursor: pointer;
+  font-weight: bold; font-size: 14px; transition: 0.2s;
+}
+.btn-wave { background: #1971c2; color: #fff; }
+.btn-wave:hover { background: #228be6; }
+.btn-wave:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-auto { background: #2f9e44; color: #fff; }
+.btn-auto.active { background: #e8590c; }
+.btn-save { background: #5c3d99; color: #fff; }
+.btn-save:hover { background: #7048e8; }
+.btn-load { background: #5c3d99; color: #fff; }
+.btn-load:hover { background: #7048e8; }
+
+/* ====== Difficulty / Game Over / Wave Overlays ====== */
+.overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+  display: flex; justify-content: center; align-items: center; z-index: 100;
+}
+.overlay.hidden { display: none; }
+.overlay-box {
+  background: #1a1a2e; border-radius: 16px; padding: 40px; text-align: center;
+  max-width: 420px; box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+}
+.overlay-box h2 { font-size: 28px; margin-bottom: 8px; }
+.overlay-box p { color: #aaa; margin-bottom: 20px; font-size: 14px; }
+.diff-buttons { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.diff-btn {
+  padding: 12px 28px; border: 2px solid #333; border-radius: 12px; cursor: pointer;
+  font-size: 15px; font-weight: bold; transition: 0.2s; color: #fff; background: #0f3460;
+}
+.diff-btn:hover { transform: scale(1.05); }
+.diff-btn.easy:hover { border-color: #2f9e44; }
+.diff-btn.normal:hover { border-color: #ffd700; }
+.diff-btn.hard:hover { border-color: #e03131; }
+
+.game-over-score { font-size: 48px; font-weight: bold; color: #ffd700; margin: 10px 0; }
+.btn-restart { padding: 12px 36px; border: none; border-radius: 12px;
+  background: #1971c2; color: #fff; font-size: 16px; font-weight: bold; cursor: pointer; }
+.btn-restart:hover { background: #228be6; }
+
+/* Wave countdown */
+.wave-announce {
+  position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  font-size: 48px; font-weight: bold; color: #ffd700; z-index: 50;
+  pointer-events: none; text-shadow: 0 0 20px rgba(255,215,0,0.5);
+  opacity: 0; transition: opacity 0.3s;
+}
+.wave-announce.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="game-wrapper">
+  <!-- Canvas -->
+  <div>
+    <canvas id="gameCanvas" width="800" height="800"></canvas>
+  </div>
+
+  <!-- Right Panel -->
+  <div class="panel">
+    <!-- Top Bar -->
+    <div class="top-bar">
+      <div class="stat"><div class="label">波次</div><div class="value wave" id="waveDisplay">0</div></div>
+      <div class="stat"><div class="label">💰 金币</div><div class="value gold" id="goldDisplay">0</div></div>
+      <div class="stat"><div class="label">❤️ 生命</div><div class="value lives" id="livesDisplay">0</div></div>
+      <div class="stat"><div class="label">🏆 分数</div><div class="value score" id="scoreDisplay">0</div></div>
+    </div>
+
+    <!-- Tower Selection -->
+    <div class="tower-buttons" id="towerButtons"></div>
+
+    <!-- Info Panel -->
+    <div class="info-panel" id="infoPanel">
+      <div style="color:#888;text-align:center;padding:20px 0;">点击地图上的空地放置防御塔<br>点击已有塔查看信息</div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <button class="btn-wave" id="btnWave">▶ 开始</button>
+      <button class="btn-auto" id="btnAuto">自动</button>
+      <button class="btn-save" id="btnSave">💾 保存</button>
+      <button class="btn-load" id="btnLoad">📂 读档</button>
+    </div>
+  </div>
+</div>
+
+<!-- Wave Announcement -->
+<div class="wave-announce" id="waveAnnounce"></div>
+
+<!-- Difficulty Overlay -->
+<div class="overlay" id="diffOverlay">
+  <div class="overlay-box">
+    <h2>🏰 塔防 TD</h2>
+    <p>选择难度开始游戏</p>
+    <div class="diff-buttons">
+      <button class="diff-btn easy" onclick="startGame('easy')">🌱 简单<br><small>500金币·怪物弱化</small></button>
+      <button class="diff-btn normal" onclick="startGame('normal')">⚡ 普通<br><small>400金币·标准</small></button>
+      <button class="diff-btn hard" onclick="startGame('hard')">🔥 困难<br><small>300金币·怪物强化</small></button>
+    </div>
+    <p style="margin-top:16px;font-size:12px;color:#666;">
+      20×20 地图 · 起点(左上)→终点(右下) · 动态寻路
+    </p>
+  </div>
+</div>
+
+<!-- Game Over Overlay -->
+<div class="overlay hidden" id="gameOverOverlay">
+  <div class="overlay-box">
+    <h2>💀 游戏结束</h2>
+    <div class="game-over-score" id="finalScore">0</div>
+    <p id="finalWave">到达波次 0</p>
+    <button class="btn-restart" onclick="location.reload()">🔄 重新开始</button>
+  </div>
+</div>
+
+<script>
+// ====================================================================
+//  CONFIGURATION
+// ====================================================================
+const COLS = 20, ROWS = 20, CELL = 40;
+const CANVAS_W = COLS * CELL, CANVAS_H = ROWS * CELL;
+
+const TOWER_TYPES = {
+  arrow: {
+    name: '箭塔', icon: '🏹', cost: 100, damage: [15, 30, 55], range: [3, 3.5, 4],
+    fireRate: [500, 400, 300], color: '#2f9e44', splash: 0, slow: 0, desc: '快速单体攻击'
+  },
+  cannon: {
+    name: '炮塔', icon: '💣', cost: 150, damage: [40, 75, 130], range: [2.5, 3, 3.5],
+    fireRate: [1200, 1000, 800], color: '#e8590c', splash: [40, 60, 90], slow: 0, desc: '范围溅射伤害'
+  },
+  magic: {
+    name: '魔法塔', icon: '🔮', cost: 120, damage: [20, 38, 60], range: [3.5, 4, 4.5],
+    fireRate: [800, 650, 500], color: '#7950f2', splash: 0, slow: [0.5, 0.4, 0.3], desc: '减速敌人'
+  },
+  sniper: {
+    name: '狙击塔', icon: '🎯', cost: 200, damage: [80, 160, 280], range: [5, 6, 7],
+    fireRate: [2000, 1700, 1400], color: '#e03131', splash: 0, slow: 0, desc: '超远距离高伤害'
+  }
+};
+
+const MONSTER_TYPES = {
+  normal: { name: '普通', hp: 100, speed: 1.0, gold: 10, color: '#ffd43b', size: 8 },
+  fast:   { name: '快速', hp: 60,  speed: 1.8, gold: 15, color: '#22b8cf', size: 6 },
+  heavy:  { name: '重装', hp: 300, speed: 0.6, gold: 20, color: '#ff922b', size: 11 },
+  boss:   { name: 'Boss', hp: 1000, speed: 0.5, gold: 100, color: '#ff6b6b', size: 14 }
+};
+
+const DIFFICULTY = {
+  easy:   { gold: 500, lives: 25, towerCostMul: 0.8, monsterHpMul: 0.7, monsterGoldMul: 1.0, label: '简单' },
+  normal: { gold: 400, lives: 20, towerCostMul: 1.0, monsterHpMul: 1.0, monsterGoldMul: 1.0, label: '普通' },
+  hard:   { gold: 300, lives: 15, towerCostMul: 1.2, monsterHpMul: 1.4, monsterGoldMul: 1.2, label: '困难' }
+};
+
+// ====================================================================
+//  A* PATHFINDING
+// ====================================================================
+function aStar(grid, start, end) {
+  const rows = grid.length, cols = grid[0].length;
+  const open = new Map(), closed = new Set();
+  const key = (r,c) => r*cols+c;
+  const h = (r,c) => Math.abs(r-end[0]) + Math.abs(c-end[1]);
+
+  open.set(key(start[0],start[1]), { r:start[0], c:start[1], g:0, f:h(start[0],start[1]), parent:null });
+
+  while (open.size > 0) {
+    let cur = null, curF = Infinity;
+    for (const node of open.values()) {
+      if (node.f < curF) { cur = node; curF = node.f; }
+    }
+    if (!cur) break;
+    if (cur.r === end[0] && cur.c === end[1]) {
+      const path = [];
+      let n = cur;
+      while (n) { path.push({row:n.r, col:n.c}); n = n.parent; }
+      return path.reverse();
+    }
+    open.delete(key(cur.r, cur.c));
+    closed.add(key(cur.r, cur.c));
+
+    const dirs = [[-1,0],[1,0],[0,-1],[0,1]];
+    for (const [dr,dc] of dirs) {
+      const nr = cur.r+dr, nc = cur.c+dc;
+      if (nr<0||nr>=rows||nc<0||nc>=cols) continue;
+      if (grid[nr][nc] === 1) continue;
+      if (closed.has(key(nr,nc))) continue;
+      const ng = cur.g + 1;
+      const existing = open.get(key(nr,nc));
+      if (!existing || ng < existing.g) {
+        open.set(key(nr,nc), { r:nr, c:nc, g:ng, f:ng+h(nr,nc), parent:cur });
+      }
+    }
+  }
+  return null; // no path
+}
+
+// ====================================================================
+//  GAME STATE
+// ====================================================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let game = null;
+let animFrameId = null;
+let selectedTowerType = null;
+let selectedTower = null;
+let hoveredCell = null;
+
+class Game {
+  constructor(difficulty) {
+    this.diff = DIFFICULTY[difficulty];
+    this.diffKey = difficulty;
+    this.grid = Array.from({length:ROWS}, () => Array(COLS).fill(0));
+    this.grid[0][0] = 0;     // start cell (always open)
+    this.grid[ROWS-1][COLS-1] = 0; // end cell (always open)
+
+    this.towers = [];
+    this.monsters = [];
+    this.projectiles = [];
+    this.particles = [];
+    this.gold = this.diff.gold;
+    this.lives = this.diff.lives;
+    this.wave = 0;
+    this.score = 0;
+    this.waveInProgress = false;
+    this.waveMonsters = [];
+    this.waveMonsterIndex = 0;
+    this.waveSpawnTimer = 0;
+    this.waveSpawnInterval = 600;
+    this.autoStart = false;
+    this.gameOver = false;
+    this.path = null;
+    this.computePath();
+
+    this.lastTime = performance.now();
+  }
+
+  computePath() {
+    this.path = aStar(this.grid, [0,0], [ROWS-1, COLS-1]);
+    return this.path !== null;
+  }
+
+  canPlaceTower(row, col) {
+    if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return false;
+    if (row === 0 && col === 0) return false;
+    if (row === ROWS-1 && col === COLS-1) return false;
+    if (this.grid[row][col] === 1) return false;
+    // Test if path still exists
+    const backup = this.grid[row][col];
+    this.grid[row][col] = 1;
+    const hasPath = this.computePath();
+    this.grid[row][col] = backup;
+    return hasPath;
+  }
+
+  placeTower(type, row, col) {
+    const def = TOWER_TYPES[type];
+    const cost = Math.round(def.cost * this.diff.towerCostMul);
+    if (this.gold < cost) return false;
+    if (!this.canPlaceTower(row, col)) return false;
+    this.grid[row][col] = 1;
+    this.gold -= cost;
+    const tower = new Tower(type, row, col, this);
+    this.towers.push(tower);
+    this.computePath();
+    // Spawn build particles
+    for (let i = 0; i < 12; i++) {
+      this.particles.push(new Particle(
+        col * CELL + CELL/2, row * CELL + CELL/2,
+        def.color, 3, 400
+      ));
+    }
+    return true;
+  }
+
+  getTowerAt(row, col) {
+    return this.towers.find(t => t.row === row && t.col === col);
+  }
+
+  upgradeTower(tower) {
+    if (tower.level >= 3) return false;
+    const cost = Math.round(tower.getUpgradeCost());
+    if (this.gold < cost) return false;
+    this.gold -= cost;
+    tower.level++;
+    // Spawn upgrade particles
+    for (let i = 0; i < 10; i++) {
+      this.particles.push(new Particle(
+        tower.col * CELL + CELL/2, tower.row * CELL + CELL/2,
+        '#ffd700', 3, 500
+      ));
+    }
+    return true;
+  }
+
+  sellTower(tower) {
+    let totalCost = 0;
+    for (let lv = 1; lv <= tower.level; lv++) {
+      totalCost += Math.round(tower.def.cost * this.diff.towerCostMul * (lv === 1 ? 1 : 0.6));
+    }
+    const refund = Math.round(totalCost * 0.5);
+    this.gold += refund;
+    this.grid[tower.row][tower.col] = 0;
+    this.towers = this.towers.filter(t => t !== tower);
+    this.computePath();
+    // Spawn sell particles
+    for (let i = 0; i < 8; i++) {
+      this.particles.push(new Particle(
+        tower.col * CELL + CELL/2, tower.row * CELL + CELL/2,
+        '#ffd700', 3, 400
+      ));
+    }
+    return refund;
+  }
+
+  generateWave() {
+    this.wave++;
+    const w = this.wave;
+    const monsters = [];
+    const hpMul = this.diff.monsterHpMul * (1 + (w-1) * 0.12);
+    const goldMul = this.diff.monsterGoldMul * (1 + (w-1) * 0.03);
+
+    // Basic composition: more normals + specials as wave increases
+    const normals = 5 + w * 2;
+    for (let i = 0; i < normals; i++) monsters.push({ type:'normal', hpMul, goldMul });
+
+    if (w >= 3) {
+      const fast = 1 + Math.floor(w / 2);
+      for (let i = 0; i < fast; i++) monsters.push({ type:'fast', hpMul, goldMul });
+    }
+    if (w >= 5) {
+      const heavy = 1 + Math.floor((w-5) / 3);
+      for (let i = 0; i < heavy; i++) monsters.push({ type:'heavy', hpMul, goldMul });
+    }
+    if (w % 5 === 0) {
+      monsters.push({ type:'boss', hpMul, goldMul });
+    }
+
+    // Shuffle
+    for (let i = monsters.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [monsters[i], monsters[j]] = [monsters[j], monsters[i]];
+    }
+    return monsters;
+  }
+
+  startWave() {
+    if (this.waveInProgress || this.gameOver) return;
+    this.waveMonsters = this.generateWave();
+    this.waveMonsterIndex = 0;
+    this.waveInProgress = true;
+    this.waveSpawnTimer = 0;
+
+    // Announcement
+    const el = document.getElementById('waveAnnounce');
+    el.textContent = `⚔ 第 ${this.wave} 波 ⚔`;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 1500);
+  }
+
+  update(dt) {
+    if (this.gameOver) return;
+
+    // Spawn monsters
+    if (this.waveInProgress && this.waveMonsterIndex < this.waveMonsters.length) {
+      this.waveSpawnTimer -= dt;
+      if (this.waveSpawnTimer <= 0) {
+        const data = this.waveMonsters[this.waveMonsterIndex];
+        const monster = new Monster(data.type, this.path, this);
+        monster.hp = Math.round(monster.def.hp * data.hpMul);
+        monster.maxHp = monster.hp;
+        monster.goldReward = Math.round(monster.def.gold * data.goldMul);
+        this.monsters.push(monster);
+        this.waveMonsterIndex++;
+        this.waveSpawnTimer = this.waveSpawnInterval;
+      }
+    }
+
+    // Update monsters
+    for (let i = this.monsters.length - 1; i >= 0; i--) {
+      const m = this.monsters[i];
+      m.update(dt);
+      if (m.reachedEnd) {
+        this.lives -= m.damageToBase;
+        this.score = Math.max(0, this.score - 5);
+        this.monsters.splice(i, 1);
+        if (this.lives <= 0) {
+          this.lives = 0;
+          this.gameOver = true;
+          showGameOver();
+        }
+      } else if (m.hp <= 0) {
+        this.gold += m.goldReward;
+        this.score += m.goldReward * 2;
+        // Death particles
+        for (let p = 0; p < 10; p++) {
+          this.particles.push(new Particle(m.x, m.y, m.def.color, 4, 500));
+        }
+        this.monsters.splice(i, 1);
+      }
+    }
+
+    // Update towers
+    for (const tower of this.towers) {
+      tower.update(dt, this.monsters);
+    }
+
+    // Update projectiles
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      p.update(dt);
+      if (p.done) this.projectiles.splice(i, 1);
+    }
+
+    // Update particles
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      this.particles[i].update(dt);
+      if (this.particles[i].done) this.particles.splice(i, 1);
+    }
+
+    // Check wave completion
+    if (this.waveInProgress &&
+        this.waveMonsterIndex >= this.waveMonsters.length &&
+        this.monsters.length === 0) {
+      this.waveInProgress = false;
+      if (this.autoStart && !this.gameOver) {
+        setTimeout(() => {
+          if (!this.gameOver && !this.waveInProgress) this.startWave();
+        }, 3000);
+      }
+    }
+  }
+
+  render() {
+    ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+
+    // Draw grid
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const x = c * CELL, y = r * CELL;
+        // Base color
+        let color = '#2d4a2d';
+        if ((r + c) % 2 === 0) color = '#2a452a';
+        if (this.grid[r][c] === 1) color = '#3d3d3d';
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, CELL, CELL);
+        ctx.strokeStyle = '#3a5a3a';
+        ctx.lineWidth = 0.5;
+        ctx.strokeRect(x, y, CELL, CELL);
+      }
+    }
+
+    // Draw start / end
+    ctx.fillStyle = '#2f9e44';
+    ctx.fillRect(0, 0, CELL, CELL);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 20px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('S', CELL/2, CELL/2);
+
+    ctx.fillStyle = '#e03131';
+    ctx.fillRect((COLS-1)*CELL, (ROWS-1)*CELL, CELL, CELL);
+    ctx.fillStyle = '#fff';
+    ctx.fillText('E', (COLS-1)*CELL + CELL/2, (ROWS-1)*CELL + CELL/2);
+
+    // Draw path
+    if (this.path && this.path.length > 1) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(this.path[0].col * CELL + CELL/2, this.path[0].row * CELL + CELL/2);
+      for (let i = 1; i < this.path.length; i++) {
+        ctx.lineTo(this.path[i].col * CELL + CELL/2, this.path[i].row * CELL + CELL/2);
+      }
+      ctx.stroke();
+    }
+
+    // Draw towers
+    for (const tower of this.towers) {
+      tower.render(ctx);
+    }
+
+    // Draw monsters
+    for (const monster of this.monsters) {
+      monster.render(ctx);
+    }
+
+    // Draw projectiles
+    for (const p of this.projectiles) {
+      p.render(ctx);
+    }
+
+    // Draw particles
+    for (const p of this.particles) {
+      p.render(ctx);
+    }
+
+    // Hover highlight
+    if (hoveredCell && !this.gameOver) {
+      const {row, col} = hoveredCell;
+      if (row >= 0 && row < ROWS && col >= 0 && col < COLS) {
+        if (selectedTowerType) {
+          const canPlace = this.canPlaceTower(row, col);
+          const cost = Math.round(TOWER_TYPES[selectedTowerType].cost * this.diff.towerCostMul);
+          const affordable = this.gold >= cost;
+          ctx.fillStyle = canPlace && affordable ? 'rgba(46, 204, 64, 0.25)' : 'rgba(231, 76, 60, 0.3)';
+          ctx.fillRect(col * CELL, row * CELL, CELL, CELL);
+          // Show range
+          const def = TOWER_TYPES[selectedTowerType];
+          const range = def.range[0] * CELL;
+          ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(col * CELL + CELL/2, row * CELL + CELL/2, range, 0, Math.PI*2);
+          ctx.stroke();
+        } else if (this.grid[row][col] === 0) {
+          ctx.fillStyle = 'rgba(255,255,255,0.1)';
+          ctx.fillRect(col * CELL, row * CELL, CELL, CELL);
+        }
+      }
+    }
+
+    // Tower range on hover for existing towers
+    if (hoveredCell && !this.gameOver && !selectedTowerType) {
+      const {row, col} = hoveredCell;
+      const tower = this.getTowerAt(row, col);
+      if (tower) {
+        const range = tower.def.range[tower.level-1] * CELL;
+        ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.arc(col * CELL + CELL/2, row * CELL + CELL/2, range, 0, Math.PI*2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+  }
+}
+
+// ====================================================================
+//  TOWER
+// ====================================================================
+class Tower {
+  constructor(type, row, col, game) {
+    this.def = TOWER_TYPES[type];
+    this.type = type;
+    this.row = row;
+    this.col = col;
+    this.game = game;
+    this.level = 1;
+    this.cooldown = 0;
+    this.target = null;
+    this.angle = 0;
+  }
+
+  get damage() { return this.def.damage[this.level-1]; }
+  get range() { return this.def.range[this.level-1]; }
+  get fireRate() { return this.def.fireRate[this.level-1]; }
+  get splash() { return this.def.splash ? this.def.splash[this.level-1] : 0; }
+  get slow() { return this.def.slow || 0; }
+
+  getUpgradeCost() {
+    if (this.level >= 3) return Infinity;
+    return Math.round(this.def.cost * this.game.diff.towerCostMul * 0.6 * this.level);
+  }
+
+  update(dt, monsters) {
+    this.cooldown -= dt;
+    const cx = this.col * CELL + CELL/2;
+    const cy = this.row * CELL + CELL/2;
+    const rangePx = this.range * CELL;
+
+    // Find target: monster farthest along path
+    let best = null, bestDist = -Infinity;
+    for (const m of monsters) {
+      const dx = m.x - cx, dy = m.y - cy;
+      const dist = Math.sqrt(dx*dx + dy*dy);
+      if (dist <= rangePx) {
+        if (m.pathProgress > bestDist) {
+          bestDist = m.pathProgress;
+          best = m;
+        }
+      }
+    }
+    this.target = best;
+
+    if (this.target) {
+      this.angle = Math.atan2(this.target.y - cy, this.target.x - cx);
+      if (this.cooldown <= 0) {
+        // Shoot
+        this.cooldown = this.fireRate;
+        const proj = new Projectile(cx, cy, this.target, this.damage, this.def.color, this.splash, this.slow, this.game);
+        this.game.projectiles.push(proj);
+      }
+    } else {
+      this.angle += dt * 0.001;
+    }
+  }
+
+  render(ctx) {
+    const cx = this.col * CELL + CELL/2;
+    const cy = this.row * CELL + CELL/2;
+    const s = 14;
+
+    // Base
+    ctx.fillStyle = '#2a2a3a';
+    ctx.beginPath();
+    ctx.arc(cx, cy, s + 2, 0, Math.PI*2);
+    ctx.fill();
+
+    // Turret
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(this.angle);
+
+    ctx.fillStyle = this.def.color;
+    ctx.fillRect(-3, -8, 6, 16);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(-2, -10, 4, 4);
+
+    ctx.restore();
+
+    // Center
+    ctx.fillStyle = this.def.color;
+    ctx.beginPath();
+    ctx.arc(cx, cy, s, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Level stars
+    ctx.fillStyle = '#ffd700';
+    ctx.font = '10px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('★'.repeat(this.level), cx, cy - s - 2);
+
+    // Icon
+    ctx.font = '14px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(this.def.icon, cx, cy + 1);
+  }
+}
+
+// ====================================================================
+//  MONSTER
+// ====================================================================
+class Monster {
+  constructor(type, path, game) {
+    this.def = MONSTER_TYPES[type];
+    this.type = type;
+    this.path = path;
+    this.game = game;
+    this.pathIndex = 0;
+    this.pathProgress = 0;
+
+    this.x = this.path[0].col * CELL + CELL/2;
+    this.y = this.path[0].row * CELL + CELL/2;
+    this.hp = this.def.hp;
+    this.maxHp = this.hp;
+    this.speed = this.def.speed;
+    this.goldReward = this.def.gold;
+    this.damageToBase = 1;
+    this.reachedEnd = false;
+    this.slowTimer = 0;
+    this.slowFactor = 1;
+  }
+
+  update(dt) {
+    if (this.slowTimer > 0) {
+      this.slowTimer -= dt;
+      if (this.slowTimer <= 0) this.slowFactor = 1;
+    }
+
+    if (this.pathIndex >= this.path.length - 1) {
+      this.reachedEnd = true;
+      return;
+    }
+
+    const target = this.path[this.pathIndex + 1];
+    const tx = target.col * CELL + CELL/2;
+    const ty = target.row * CELL + CELL/2;
+    const dx = tx - this.x;
+    const dy = ty - this.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+
+    const moveSpeed = this.speed * CELL * (dt / 1000) * this.slowFactor;
+
+    if (dist <= moveSpeed) {
+      this.x = tx;
+      this.y = ty;
+      this.pathIndex++;
+      this.pathProgress = this.pathIndex / (this.path.length - 1);
+    } else {
+      this.x += (dx / dist) * moveSpeed;
+      this.y += (dy / dist) * moveSpeed;
+      this.pathProgress = (this.pathIndex + (1 - dist / (CELL * 1.5))) / (this.path.length - 1);
+    }
+  }
+
+  takeDamage(dmg, splash, slow, slowDuration) {
+    this.hp -= dmg;
+    if (slow > 0) {
+      this.slowFactor = 1 - slow;
+      this.slowTimer = slowDuration || 2000;
+    }
+  }
+
+  render(ctx) {
+    const cx = this.x, cy = this.y;
+    const r = this.def.size;
+
+    // Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + r + 2, r, r/2, 0, 0, Math.PI*2);
+    ctx.fill();
+
+    // Body
+    ctx.fillStyle = this.def.color;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Slowed indicator
+    if (this.slowTimer > 0) {
+      ctx.strokeStyle = 'rgba(100,150,255,0.5)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 3, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // HP bar
+    const barW = r * 2.5;
+    const barH = 4;
+    const barX = cx - barW/2;
+    const barY = cy - r - 8;
+    ctx.fillStyle = '#333';
+    ctx.fillRect(barX, barY, barW, barH);
+    const hpRatio = Math.max(0, this.hp / this.maxHp);
+    ctx.fillStyle = hpRatio > 0.5 ? '#2f9e44' : hpRatio > 0.25 ? '#ffd700' : '#e03131';
+    ctx.fillRect(barX, barY, barW * hpRatio, barH);
+
+    // Icon
+    ctx.font = `${r + 4}px Arial`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const icons = { normal:'👾', fast:'💨', heavy:'🛡️', boss:'👑' };
+    ctx.fillText(icons[this.type] || '👾', cx, cy + 1);
+  }
+}
+
+// ====================================================================
+//  PROJECTILE
+// ====================================================================
+class Projectile {
+  constructor(x, y, target, damage, color, splash, slow, game) {
+    this.x = x;
+    this.y = y;
+    this.target = target;
+    this.damage = damage;
+    this.color = color;
+    this.splash = splash;
+    this.slow = slow;
+    this.game = game;
+    this.speed = 400;
+    this.done = false;
+    this.size = 4;
+    this.trail = [];
+  }
+
+  update(dt) {
+    if (this.done) return;
+    if (!this.target || this.target.hp <= 0) {
+      this.done = true;
+      return;
+    }
+
+    const dx = this.target.x - this.x;
+    const dy = this.target.y - this.y;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    const move = this.speed * (dt / 1000);
+
+    this.trail.push({x:this.x, y:this.y, life:200});
+    if (this.trail.length > 8) this.trail.shift();
+
+    if (dist <= move + 5) {
+      // Hit
+      this.target.takeDamage(this.damage, this.splash > 0, this.slow, 2000);
+      // Splash damage
+      if (this.splash > 0) {
+        const splashRange = 50;
+        for (const m of this.game.monsters) {
+          if (m === this.target) continue;
+          const dx2 = m.x - this.target.x, dy2 = m.y - this.target.y;
+          if (Math.sqrt(dx2*dx2 + dy2*dy2) <= splashRange) {
+            m.takeDamage(this.splash, 0, 0, 0);
+          }
+        }
+        // Splash particles
+        for (let i = 0; i < 12; i++) {
+          this.game.particles.push(new Particle(this.target.x, this.target.y, '#ff6b35', 5, 400));
+        }
+      }
+      // Hit particles
+      for (let i = 0; i < 5; i++) {
+        this.game.particles.push(new Particle(this.target.x, this.target.y, this.color, 3, 300));
+      }
+      this.done = true;
+    } else {
+      this.x += (dx / dist) * move;
+      this.y += (dy / dist) * move;
+    }
+  }
+
+  render(ctx) {
+    // Trail
+    for (const t of this.trail) {
+      const alpha = t.life / 200;
+      ctx.fillStyle = this.color + Math.round(alpha * 60).toString(16).padStart(2,'0');
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, this.size * alpha * 0.6, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = this.color;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(this.x - 1, this.y - 1, this.size/2, 0, Math.PI*2);
+    ctx.fill();
+  }
+}
+
+// ====================================================================
+//  PARTICLE
+// ====================================================================
+class Particle {
+  constructor(x, y, color, size, lifetime) {
+    this.x = x;
+    this.y = y;
+    this.color = color;
+    this.size = size;
+    this.lifetime = lifetime;
+    this.age = 0;
+    this.done = false;
+    this.vx = (Math.random() - 0.5) * 80;
+    this.vy = (Math.random() - 0.5) * 80 - 20;
+  }
+
+  update(dt) {
+    this.age += dt;
+    if (this.age >= this.lifetime) { this.done = true; return; }
+    this.x += this.vx * (dt / 1000);
+    this.y += this.vy * (dt / 1000);
+    this.vy += 100 * (dt / 1000); // gravity
+    this.size *= 0.98;
+  }
+
+  render(ctx) {
+    const alpha = 1 - this.age / this.lifetime;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = this.color;
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, Math.max(0.5, this.size), 0, Math.PI*2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ====================================================================
+//  UI
+// ====================================================================
+function buildTowerButtons() {
+  const container = document.getElementById('towerButtons');
+  container.innerHTML = '';
+  for (const [key, def] of Object.entries(TOWER_TYPES)) {
+    const btn = document.createElement('div');
+    btn.className = 'tower-btn';
+    btn.dataset.type = key;
+    btn.innerHTML = `
+      <div class="icon">${def.icon}</div>
+      <div class="name">${def.name}</div>
+      <div class="cost">💰 ${def.cost}</div>
+      <div class="desc">${def.desc}</div>
+    `;
+    btn.addEventListener('click', () => {
+      if (selectedTowerType === key) {
+        selectedTowerType = null;
+        document.querySelectorAll('.tower-btn').forEach(b => b.classList.remove('selected'));
+      } else {
+        selectedTowerType = key;
+        selectedTower = null;
+        document.querySelectorAll('.tower-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        updateInfoPanel(key);
+      }
+    });
+    container.appendChild(btn);
+  }
+}
+
+function updateInfoPanel(typeOrTower) {
+  const panel = document.getElementById('infoPanel');
+  if (typeof typeOrTower === 'string') {
+    // Tower type info
+    const def = TOWER_TYPES[typeOrTower];
+    const cost = Math.round(def.cost * (game ? game.diff.towerCostMul : 1));
+    panel.innerHTML = `
+      <div class="title">${def.icon} ${def.name}</div>
+      <div>💰 费用: <span style="color:#ffd700">${cost}</span></div>
+      <div>⚔ 伤害: ${def.damage[0]} / ${def.damage[1]} / ${def.damage[2]}</div>
+      <div>📏 范围: ${def.range[0]} / ${def.range[1]} / ${def.range[2]}</div>
+      <div>🔫 射速: ${(1000/def.fireRate[0]).toFixed(1)}/s</div>
+      ${def.splash ? `<div>💥 溅射: ${def.splash[0]}-${def.splash[2]}</div>` : ''}
+      ${def.slow ? `<div>🧊 减速: ${Math.round(def.slow[0]*100)}%-${Math.round(def.slow[2]*100)}%</div>` : ''}
+      <div style="font-size:11px;color:#888;margin-top:6px;">点击地图空地放置</div>
+    `;
+  } else if (typeOrTower instanceof Tower) {
+    const t = typeOrTower;
+    const upgradeCost = t.level < 3 ? t.getUpgradeCost() : null;
+    const sellValue = getSellValue(t);
+    panel.innerHTML = `
+      <div class="title">${t.def.icon} ${t.def.name} Lv.${t.level}</div>
+      <div>⚔ 伤害: ${t.damage}</div>
+      <div>📏 范围: ${t.range}</div>
+      <div>🔫 射速: ${(1000/t.fireRate).toFixed(1)}/s</div>
+      ${t.splash ? `<div>💥 溅射: ${t.splash}</div>` : ''}
+      ${t.slow ? `<div>🧊 减速: ${Math.round(t.slow*100)}%</div>` : ''}
+      <div class="actions">
+        <button class="btn-upgrade" ${upgradeCost && game.gold >= upgradeCost ? '' : 'disabled'}
+                onclick="doUpgrade()">⬆ 升级 ${upgradeCost ? '💰'+upgradeCost : 'MAX'}</button>
+        <button class="btn-sell" onclick="doSell()">💰 出售 💰${sellValue}</button>
+      </div>
+    `;
+  }
+}
+
+function getSellValue(tower) {
+  let total = 0;
+  for (let lv = 1; lv <= tower.level; lv++) {
+    total += Math.round(tower.def.cost * game.diff.towerCostMul * (lv === 1 ? 1 : 0.6));
+  }
+  return Math.round(total * 0.5);
+}
+
+function doUpgrade() {
+  if (!selectedTower || !game) return;
+  if (game.upgradeTower(selectedTower)) {
+    updateInfoPanel(selectedTower);
+    updateDisplays();
+  }
+}
+
+function doSell() {
+  if (!selectedTower || !game) return;
+  const refund = game.sellTower(selectedTower);
+  selectedTower = null;
+  document.getElementById('infoPanel').innerHTML =
+    `<div style="color:#888;text-align:center;padding:20px 0;">售出获得 💰${refund}<br>点击地图上的空地放置防御塔</div>`;
+  updateDisplays();
+}
+
+function updateDisplays() {
+  if (!game) return;
+  document.getElementById('waveDisplay').textContent = game.wave;
+  document.getElementById('goldDisplay').textContent = game.gold;
+  document.getElementById('livesDisplay').textContent = '❤️'.repeat(Math.min(game.lives, 10)) + (game.lives > 10 ? '×' + game.lives : '');
+  document.getElementById('scoreDisplay').textContent = game.score;
+  document.getElementById('btnWave').disabled = game.waveInProgress || game.gameOver;
+  // Update tower button affordability
+  document.querySelectorAll('.tower-btn').forEach(btn => {
+    const type = btn.dataset.type;
+    if (type && game) {
+      const def = TOWER_TYPES[type];
+      const cost = Math.round(def.cost * game.diff.towerCostMul);
+      btn.classList.toggle('disabled', game.gold < cost);
+    }
+  });
+}
+
+function showGameOver() {
+  document.getElementById('finalScore').textContent = game.score;
+  document.getElementById('finalWave').textContent = `到达波次 ${game.wave} · 难度: ${game.diff.label}`;
+  document.getElementById('gameOverOverlay').classList.remove('hidden');
+}
+
+// ====================================================================
+//  CANVAS EVENTS
+// ====================================================================
+canvas.addEventListener('click', (e) => {
+  if (!game || game.gameOver) return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+  const col = Math.floor(mx / CELL);
+  const row = Math.floor(my / CELL);
+  if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return;
+
+  const existingTower = game.getTowerAt(row, col);
+
+  if (selectedTowerType) {
+    // Try to place tower
+    if (!existingTower && game.grid[row][col] === 0) {
+      if (game.placeTower(selectedTowerType, row, col)) {
+        updateDisplays();
+        // Keep selected
+      }
+    }
+  } else {
+    // Select existing tower or show info
+    if (existingTower) {
+      selectedTower = existingTower;
+      updateInfoPanel(existingTower);
+    } else {
+      selectedTower = null;
+      document.getElementById('infoPanel').innerHTML =
+        `<div style="color:#888;text-align:center;padding:20px 0;">点击地图上的空地放置防御塔<br>点击已有塔查看信息</div>`;
+    }
+  }
+});
+
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  const mx = (e.clientX - rect.left) * scaleX;
+  const my = (e.clientY - rect.top) * scaleY;
+  const col = Math.floor(mx / CELL);
+  const row = Math.floor(my / CELL);
+  if (row >= 0 && row < ROWS && col >= 0 && col < COLS) {
+    hoveredCell = {row, col};
+  } else {
+    hoveredCell = null;
+  }
+});
+
+canvas.addEventListener('mouseleave', () => {
+  hoveredCell = null;
+});
+
+// ====================================================================
+//  CONTROLS
+// ====================================================================
+document.getElementById('btnWave').addEventListener('click', () => {
+  if (game && !game.waveInProgress && !game.gameOver) {
+    game.startWave();
+    updateDisplays();
+  }
+});
+
+document.getElementById('btnAuto').addEventListener('click', () => {
+  if (!game) return;
+  game.autoStart = !game.autoStart;
+  document.getElementById('btnAuto').classList.toggle('active');
+  document.getElementById('btnAuto').textContent = game.autoStart ? '自动 ✓' : '自动';
+});
+
+document.getElementById('btnSave').addEventListener('click', () => {
+  if (!game || game.gameOver) return;
+  saveGame();
+});
+
+document.getElementById('btnLoad').addEventListener('click', () => {
+  loadGame();
+});
+
+// ====================================================================
+//  SAVE / LOAD
+// ====================================================================
+function saveGame() {
+  if (!game) return;
+  const data = {
+    diffKey: game.diffKey,
+    grid: game.grid,
+    gold: game.gold,
+    lives: game.lives,
+    wave: game.wave,
+    score: game.score,
+    waveInProgress: game.waveInProgress,
+    waveMonsters: game.waveMonsters,
+    waveMonsterIndex: game.waveMonsterIndex,
+    autoStart: game.autoStart,
+    towers: game.towers.map(t => ({
+      type: t.type, row: t.row, col: t.col, level: t.level, cooldown: t.cooldown
+    }))
+  };
+  try {
+    localStorage.setItem('td_save', JSON.stringify(data));
+    showToast('💾 游戏已保存');
+  } catch (e) {
+    showToast('❌ 保存失败');
+  }
+}
+
+function loadGame() {
+  try {
+    const raw = localStorage.getItem('td_save');
+    if (!raw) { showToast('📂 没有存档'); return; }
+    const data = JSON.parse(raw);
+    if (!DIFFICULTY[data.diffKey]) { showToast('❌ 存档无效'); return; }
+
+    // Stop current game
+    if (animFrameId) cancelAnimationFrame(animFrameId);
+
+    game = new Game(data.diffKey);
+    game.grid = data.grid;
+    game.gold = data.gold;
+    game.lives = data.lives;
+    game.wave = data.wave;
+    game.score = data.score;
+    game.waveInProgress = data.waveInProgress;
+    game.waveMonsters = data.waveMonsters || [];
+    game.waveMonsterIndex = data.waveMonsterIndex || 0;
+    game.autoStart = data.autoStart || false;
+    game.computePath();
+
+    // Restore towers
+    game.towers = [];
+    for (const td of data.towers) {
+      const t = new Tower(td.type, td.row, td.col, game);
+      t.level = td.level;
+      t.cooldown = td.cooldown;
+      game.towers.push(t);
+    }
+
+    selectedTowerType = null;
+    selectedTower = null;
+    document.querySelectorAll('.tower-btn').forEach(b => b.classList.remove('selected'));
+    document.getElementById('infoPanel').innerHTML =
+      `<div style="color:#888;text-align:center;padding:20px 0;">点击地图上的空地放置防御塔<br>点击已有塔查看信息</div>`;
+    document.getElementById('btnAuto').textContent = game.autoStart ? '自动 ✓' : '自动';
+    document.getElementById('btnAuto').classList.toggle('active', game.autoStart);
+    document.getElementById('gameOverOverlay').classList.add('hidden');
+    updateDisplays();
+    showToast('📂 存档已加载');
+  } catch (e) {
+    showToast('❌ 读档失败');
+  }
+}
+
+// ====================================================================
+//  TOAST
+// ====================================================================
+let toastTimer = null;
+function showToast(msg) {
+  let el = document.getElementById('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    el.style.cssText = `
+      position:fixed; bottom:30px; left:50%; transform:translateX(-50%);
+      background:#1a1a2e; color:#eee; padding:12px 24px; border-radius:10px;
+      font-size:14px; z-index:200; border:1px solid #333;
+      transition:opacity 0.3s; opacity:0; pointer-events:none;
+    `;
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.style.opacity = '1';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.opacity = '0'; }, 2500);
+}
+
+// ====================================================================
+//  GAME LOOP
+// ====================================================================
+function gameLoop(timestamp) {
+  if (!game) return;
+  const dt = Math.min(timestamp - (game.lastTime || timestamp), 50);
+  game.lastTime = timestamp;
+
+  game.update(dt);
+  game.render();
+  updateDisplays();
+
+  animFrameId = requestAnimationFrame(gameLoop);
+}
+
+// ====================================================================
+//  START
+// ====================================================================
+function startGame(difficulty) {
+  document.getElementById('diffOverlay').classList.add('hidden');
+  if (animFrameId) cancelAnimationFrame(animFrameId);
+
+  game = new Game(difficulty);
+  selectedTowerType = null;
+  selectedTower = null;
+  document.querySelectorAll('.tower-btn').forEach(b => b.classList.remove('selected'));
+  document.getElementById('infoPanel').innerHTML =
+    `<div style="color:#888;text-align:center;padding:20px 0;">点击地图上的空地放置防御塔<br>点击已有塔查看信息</div>`;
+  document.getElementById('btnAuto').textContent = '自动';
+  document.getElementById('btnAuto').classList.remove('active');
+  document.getElementById('gameOverOverlay').classList.add('hidden');
+  updateDisplays();
+
+  game.lastTime = performance.now();
+  animFrameId = requestAnimationFrame(gameLoop);
+}
+
+// ====================================================================
+//  INIT
+// ====================================================================
+buildTowerButtons();
+</script>
+</body>
+</html>
